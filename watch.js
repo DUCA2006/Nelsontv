@@ -1,7 +1,8 @@
-const socket = io("https://nelson-signal-flow.base44.app", {
-  transports: ["websocket", "polling"]
-});
+import { io } from "socket.io-client";
 
+const socket = io("https://your-nelsontv-signaling.onrender.com", {
+  transports: ["websocket", "polling"],
+});
 
 let peerConnection = null;
 let roomId = null;
