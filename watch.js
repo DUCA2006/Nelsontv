@@ -1,30 +1,35 @@
-const socket = io("YOUR_BACKEND_URL_HERE");
+const socket = io("https://your-signaling-host.com", {
+  transports: ["websocket", "polling"]
+});
 
-let peerConnection;
+let peerConnection = null;
+let roomId = null;
 
 const remoteVideo = document.getElementById("remoteVideo");
 const watchStatus = document.getElementById("watchStatus");
 
-const params = new URLSearchParams(window.location.search);
-const roomId = params.get("stream");
-
-const config = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" }
-  ]
+const rtcConfig = {
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
 };
 
+function setStatus(text) {
+  watchStatus.textContent = text;
+}
+
+const params = new URLSearchParams(window.location.search);
+roomId = params.get("stream");
+
 if (!roomId) {
-  watchStatus.textContent = "No stream found.";
+  setStatus("No stream found.");
 } else {
-  watchStatus.textContent = `Watching stream: ${roomId}`;
+  setStatus(`Watching stream: ${roomId}`);
   socket.emit("join-room", roomId);
 
-  peerConnection = new RTCPeerConnection(config);
+  peerConnection = new RTCPeerConnection(rtcConfig);
 
   peerConnection.ontrack = (event) => {
     remoteVideo.srcObject = event.streams[0];
-    watchStatus.textContent = "Live stream connected";
+    setStatus("Live stream connected");
   };
 
   peerConnection.onicecandidate = (event) => {
@@ -36,7 +41,13 @@ if (!roomId) {
     }
   };
 
+  peerConnection.onconnectionstatechange = () => {
+    console.log("Connection state:", peerConnection.connectionState);
+  };
+
   socket.on("offer", async ({ offer }) => {
+    if (!offer || !peerConnection) return;
+
     try {
       await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
       const answer = await peerConnection.createAnswer();
@@ -48,17 +59,17 @@ if (!roomId) {
       });
     } catch (err) {
       console.error(err);
-      watchStatus.textContent = "Error connecting to stream";
+      setStatus("Error connecting to stream");
     }
   });
 
   socket.on("ice-candidate", async ({ candidate }) => {
-    if (peerConnection && candidate) {
-      try {
-        await peerConnection.addIceCandidate(candidate);
-      } catch (err) {
-        console.error("Error adding ICE candidate:", err);
-      }
+    if (!peerConnection || !candidate) return;
+
+    try {
+      await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+    } catch (err) {
+      console.error(err);
     }
   });
 }

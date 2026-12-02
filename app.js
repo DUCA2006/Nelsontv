@@ -1,8 +1,10 @@
-const socket = io("YOUR_BACKEND_URL_HERE");
+const socket = io("https://your-signaling-host.com", {
+  transports: ["websocket", "polling"]
+});
 
-let localStream;
-let peerConnection;
-let roomId;
+let localStream = null;
+let peerConnection = null;
+let roomId = null;
 
 const startBtn = document.getElementById("startBtn");
 const goLiveBtn = document.getElementById("goLiveBtn");
@@ -11,11 +13,13 @@ const localVideo = document.getElementById("localVideo");
 const statusText = document.getElementById("status");
 const shareLink = document.getElementById("shareLink");
 
-const config = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" }
-  ]
+const rtcConfig = {
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
 };
+
+function setStatus(text) {
+  statusText.textContent = `Status: ${text}`;
+}
 
 startBtn.addEventListener("click", async () => {
   try {
@@ -25,24 +29,30 @@ startBtn.addEventListener("click", async () => {
     });
 
     localVideo.srcObject = localStream;
-    statusText.textContent = "Status: Camera ready";
     goLiveBtn.disabled = false;
     stopBtn.disabled = false;
-  } catch (error) {
-    console.error(error);
-    statusText.textContent = "Status: Camera access denied";
+    setStatus("Camera ready");
+  } catch (err) {
+    console.error(err);
+    setStatus("Camera access denied");
   }
 });
 
 goLiveBtn.addEventListener("click", async () => {
-  roomId = Math.random().toString(36).substring(2, 10);
+  if (!localStream) {
+    setStatus("Start camera first");
+    return;
+  }
+
+  roomId = Math.random().toString(36).slice(2, 10);
+
   socket.emit("join-room", roomId);
 
   const link = `${window.location.origin}/watch.html?stream=${roomId}`;
-  shareLink.innerHTML = `Share this link: <a href="${link}" target="_blank">${link}</a>`;
-  statusText.textContent = "Status: Live";
+  shareLink.innerHTML = `Share this link: <a href="${link}" target="_blank" rel="noopener">${link}</a>`;
+  setStatus("Live");
 
-  peerConnection = new RTCPeerConnection(config);
+  peerConnection = new RTCPeerConnection(rtcConfig);
 
   localStream.getTracks().forEach((track) => {
     peerConnection.addTrack(track, localStream);
@@ -57,34 +67,49 @@ goLiveBtn.addEventListener("click", async () => {
     }
   };
 
-  const offer = await peerConnection.createOffer();
-  await peerConnection.setLocalDescription(offer);
+  peerConnection.onconnectionstatechange = () => {
+    console.log("Connection state:", peerConnection.connectionState);
+  };
 
-  socket.emit("offer", {
-    roomId,
-    offer
-  });
+  try {
+    const offer = await peerConnection.createOffer();
+    await peerConnection.setLocalDescription(offer);
+
+    socket.emit("offer", {
+      roomId,
+      offer
+    });
+  } catch (err) {
+    console.error(err);
+    setStatus("Failed to create offer");
+  }
 });
 
 socket.on("answer", async ({ answer }) => {
-  if (peerConnection) {
+  if (!peerConnection || !answer) return;
+
+  try {
     await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+    console.log("Answer set");
+  } catch (err) {
+    console.error(err);
   }
 });
 
 socket.on("ice-candidate", async ({ candidate }) => {
-  if (peerConnection && candidate) {
-    try {
-      await peerConnection.addIceCandidate(candidate);
-    } catch (err) {
-      console.error("Error adding ICE candidate:", err);
-    }
+  if (!peerConnection || !candidate) return;
+
+  try {
+    await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+  } catch (err) {
+    console.error(err);
   }
 });
 
 stopBtn.addEventListener("click", () => {
   if (localStream) {
-    localStream.getTracks().forEach(track => track.stop());
+    localStream.getTracks().forEach((track) => track.stop());
+    localStream = null;
     localVideo.srcObject = null;
   }
 
@@ -93,8 +118,9 @@ stopBtn.addEventListener("click", () => {
     peerConnection = null;
   }
 
-  statusText.textContent = "Status: Stopped";
+  roomId = null;
+  shareLink.textContent = "";
   goLiveBtn.disabled = true;
   stopBtn.disabled = true;
-  shareLink.textContent = "";
+  setStatus("Stopped");
 });
