@@ -1,4 +1,4 @@
-const socket = io("https://your-signaling-host.com", {
+const socket = io("https://nelsontv-signaling.onrender.com", {
   transports: ["websocket", "polling"]
 });
 
@@ -20,6 +20,16 @@ const rtcConfig = {
 function setStatus(text) {
   statusText.textContent = `Status: ${text}`;
 }
+
+socket.on("connect", () => {
+  console.log("Socket connected:", socket.id);
+  setStatus("Connected");
+});
+
+socket.on("connect_error", (err) => {
+  console.error("Socket connect error:", err.message);
+  setStatus("Backend connection failed");
+});
 
 startBtn.addEventListener("click", async () => {
   try {
@@ -69,6 +79,12 @@ goLiveBtn.addEventListener("click", async () => {
 
   peerConnection.onconnectionstatechange = () => {
     console.log("Connection state:", peerConnection.connectionState);
+    if (peerConnection.connectionState === "connected") {
+      setStatus("Live and connected");
+    }
+    if (["failed", "disconnected", "closed"].includes(peerConnection.connectionState)) {
+      setStatus(`Connection ${peerConnection.connectionState}`);
+    }
   };
 
   try {
@@ -79,6 +95,8 @@ goLiveBtn.addEventListener("click", async () => {
       roomId,
       offer
     });
+
+    setStatus("Offer sent");
   } catch (err) {
     console.error(err);
     setStatus("Failed to create offer");
@@ -91,8 +109,10 @@ socket.on("answer", async ({ answer }) => {
   try {
     await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
     console.log("Answer set");
+    setStatus("Answer received");
   } catch (err) {
     console.error(err);
+    setStatus("Failed to set answer");
   }
 });
 

@@ -1,4 +1,4 @@
-const socket = io("https://your-signaling-host.com", {
+const socket = io("https://nelsontv-signaling.onrender.com", {
   transports: ["websocket", "polling"]
 });
 
@@ -16,6 +16,15 @@ function setStatus(text) {
   watchStatus.textContent = text;
 }
 
+socket.on("connect", () => {
+  console.log("Socket connected:", socket.id);
+});
+
+socket.on("connect_error", (err) => {
+  console.error("Socket connect error:", err.message);
+  setStatus("Backend connection failed");
+});
+
 const params = new URLSearchParams(window.location.search);
 roomId = params.get("stream");
 
@@ -29,6 +38,7 @@ if (!roomId) {
 
   peerConnection.ontrack = (event) => {
     remoteVideo.srcObject = event.streams[0];
+    remoteVideo.play().catch(() => {});
     setStatus("Live stream connected");
   };
 
@@ -43,6 +53,12 @@ if (!roomId) {
 
   peerConnection.onconnectionstatechange = () => {
     console.log("Connection state:", peerConnection.connectionState);
+    if (peerConnection.connectionState === "connected") {
+      setStatus("Live stream connected");
+    }
+    if (["failed", "disconnected", "closed"].includes(peerConnection.connectionState)) {
+      setStatus(`Connection ${peerConnection.connectionState}`);
+    }
   };
 
   socket.on("offer", async ({ offer }) => {
@@ -57,6 +73,8 @@ if (!roomId) {
         roomId,
         answer
       });
+
+      setStatus("Answer sent");
     } catch (err) {
       console.error(err);
       setStatus("Error connecting to stream");
