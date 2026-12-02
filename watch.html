@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NELSONTV - Watch Live</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>NELSONTV</h1>
+    <p class="subtitle">Watch live broadcast</p>
+
+    <video id="remoteVideo" autoplay playsinline controls></video>
+
+    <p id="watchStatus">Connecting...</p>
+  </div>
+
+  <script src="watch.js"></script>
+</body>
+</html>

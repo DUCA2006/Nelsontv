@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NELSONTV - Broadcast</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>NELSONTV</h1>
+    <p class="subtitle">Start a live broadcast</p>
+
+    <video id="localVideo" autoplay muted playsinline></video>
+
+    <div class="controls">
+      <button id="startBtn">Start Camera</button>
+      <button id="goLiveBtn" disabled>Go Live</button>
+      <button id="stopBtn" disabled>Stop</button>
+    </div>
+
+    <p id="status">Status: Idle</p>
+    <p id="shareLink"></p>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
